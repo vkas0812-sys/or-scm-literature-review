@@ -1,12 +1,12 @@
-# OR/SCM Closed-Loop Literature Review & Positioning Skill (`v1.1.0`)
+# OR/SCM Closed-Loop Literature Review & Positioning Skill (`v1.2.0`)
 
 [![Visibility: Public](https://img.shields.io/badge/GitHub-Public-blue)](https://github.com/vkas0812-sys/or-scm-literature-review)
-[![Version: v1.1.0](https://img.shields.io/badge/Version-v1.1.0-green)](#)
+[![Version: v1.2.0](https://img.shields.io/badge/Version-v1.2.0-green)](#)
 [![Domain: OR / Supply Chain](https://img.shields.io/badge/Domain-OR%20%2F%20SCM-navy)](#)
 
 An Agent Skill (`SKILL.md` standard) for **Operations Research (OR), Supply Chain Management (SCM), Inventory Optimization, and Demand Forecasting** theses and journal manuscripts.
 
-It orchestrates a **4-stage closed-loop workflow** combining Q1/Q2 bibliographic search, PDF provenance extraction, **automated Q1/Q2 journal quality gates**, **two mandatory benchmark tables against "This Thesis"**, Portrait/Landscape `.docx` export, thematic synthesis & peer-review revision rules, and CrossRef/OpenAlex citation auditing.
+It orchestrates a **4-stage closed-loop workflow** combining Q1/Q2 bibliographic search, PDF provenance extraction, **automated Q1/Q2 journal quality gates**, **two mandatory benchmark tables against "This Thesis"**, Portrait/Landscape `.docx` export, thematic synthesis & peer-review revision rules, and CrossRef/OpenAlex citation auditing—now bundled with **full vendored upstream source skills**, **empirical benchmark analysis**, and an **agent extensibility protocol**.
 
 ---
 
@@ -17,7 +17,8 @@ It orchestrates a **4-stage closed-loop workflow** combining Q1/Q2 bibliographic
          |                               Master's: 35-50 sources | PhD/Journal: 50-80+ sources (>=80% Q1/Q2)
          v
 [Stage 2: Provenance, Gate & Tables]--> paper-processing + dataset-curator + build_comparison_tables.py
-         |                               Enforces --strict-doi & --strict-q1-q2; renders Table 2.A & Table 2.B
+         |                               Enforces --strict-doi & --strict-q1-q2 (+ --custom-venues-json);
+         |                               renders Table 2.A (11 cols) & Table 2.B (8 cols)
          v
 [Stage 3: Thematic Prose & .docx]   --> Stream-by-stream synthesis + 7-Step Peer-Review Protocol + export_ch2_docx.py
          |                               Exports Portrait A4 prose + Landscape A4 wide tables + APA 7 bibliography
@@ -26,20 +27,31 @@ It orchestrates a **4-stage closed-loop workflow** combining Q1/Q2 bibliographic
                                          Verifies 100% DOIs/titles before submission
 ```
 
-## What's New in `v1.1.0`
+---
 
-1. **Multi-Scale Q1/Q2 Targets:** Explicit sizing and stream budgets for **Master's Theses (35–50 verified sources)** and **PhD / Q1 Journal Papers (50–80+ verified sources)**, paired with a curated Q1/Q2 OR/SCM journal registry and low-tier venue replacement rules (*IJSR, IJRPR, IOSR*).
-2. **Automated Q1/Q2 Venue Quality Gate (`--strict-q1-q2`):** `scripts/build_comparison_tables.py` classifies each cited outlet into `Q1`, `Q2`, `Preprint`, `Low-Tier`, or `Unclassified`, fails fast if low-tier venues remain unreplaced or Q1/Q2 share falls below `--min-q1-q2-ratio` (default `0.80`), and logs `journal_tier_breakdown` and `q1_q2_share_pct` in `validation_summary.json`.
-3. **Reusable Portrait/Landscape Word Exporter (`scripts/export_ch2_docx.py`):** Converts revised Chapter 2 Markdown + Table 2.A/2.B CSVs into publication-ready `.docx` with wide Landscape pages dedicated to **Table 2.A** (11 columns) and **Table 2.B** (8 columns) and highlighted **`This Thesis`** rows.
+## What's New in `v1.2.0`
+
+1. **Vendored Original Upstream Skills (`upstream_skills/`):** Complete source copies of all 6 evaluated Antigravity `scientific-literature` skills (`Apache-2.0`) and 2 `K-Dense-AI` skills (`MIT`), with nested `SKILL.md` renamed to `UPSTREAM_SKILL.md` to prevent agent loader collisions while enabling standalone script fallback execution.
+2. **Empirical Benchmark & Design Rationale (`analysis/SKILL_BENCHMARK_AND_DESIGN_RATIONALE.md`):** Documents live benchmark scores across 8 upstream skills, stream-by-stream OpenAlex vs. arXiv retrieval counts, `citation-checker` audit metrics, and the 7 empirical failure modes that motivated each safeguard.
+3. **Agent Extensibility Protocol (`EXTENDING.md`) & `--custom-venues-json` Hook:** Gives downstream AI agents clear extension triggers, 5 modular hooks (search adapters, domain Q1/Q2 registries, table schema extensions, LaTeX/BibTeX exporters, full-text claim auditing), and non-negotiable quality guardrails. `scripts/build_comparison_tables.py` now supports `--custom-venues-json` (see `resources/custom_venues_example.json`).
+
+---
 
 ## Directory Structure
 
 ```text
 or-scm-literature-review/
-├── SKILL.md
+├── SKILL.md                                  # Core v1.2.0 skill instructions
 ├── README.md
-├── LICENSE
+├── EXTENDING.md                              # Modular extension protocol for downstream agents
+├── LICENSE                                   # MIT License (skill wrapper & original scripts)
 ├── .gitignore
+├── analysis/
+│   └── SKILL_BENCHMARK_AND_DESIGN_RATIONALE.md  # Empirical benchmark & architecture justification
+├── upstream_skills/
+│   ├── README.md                             # Provenance, ADOPTED/ADAPTED/EXCLUDED matrix & fallbacks
+│   ├── antigravity-scientific-literature/    # 6 vendored Apache-2.0 skills (UPSTREAM_SKILL.md)
+│   └── k-dense-ai/                           # 2 vendored MIT skills (UPSTREAM_SKILL.md)
 ├── references/
 │   ├── stage1_openalex_arxiv_queries.md      # Query cookbook + Multi-scale & Q1/Q2 registry
 │   ├── comparison_tables_spec.md             # Table 2.A/2.B specs + Q1/Q2 gate JSON contract
@@ -47,11 +59,14 @@ or-scm-literature-review/
 ├── resources/
 │   ├── table_a_positioning_template.md
 │   ├── table_b_algorithmic_template.md
-│   └── reviewer_response_template.md
+│   ├── reviewer_response_template.md
+│   └── custom_venues_example.json            # Example domain Q1/Q2 extension for --custom-venues-json
 └── scripts/
     ├── build_comparison_tables.py            # Zero-dependency table builder + DOI/Q1/Q2 validator
     └── export_ch2_docx.py                    # Portrait/Landscape Word (.docx) exporter
 ```
+
+---
 
 ## Quick Install & CLI Usage
 
@@ -59,13 +74,14 @@ or-scm-literature-review/
 # Install into global Antigravity skills
 git clone https://github.com/vkas0812-sys/or-scm-literature-review.git ~/.gemini/config/skills/or-scm-literature-review
 
-# Stage 2: Build dual tables + enforce DOI & >=80% Q1/Q2 quality gate
+# Stage 2: Build dual tables + enforce DOI & >=80% Q1/Q2 quality gate (with optional custom venues)
 python3 scripts/build_comparison_tables.py \
   --input-json path/to/curated_literature_corpus.json \
   --output-dir path/to/tables \
   --strict-doi \
   --strict-q1-q2 \
-  --min-q1-q2-ratio 0.80
+  --min-q1-q2-ratio 0.80 \
+  --custom-venues-json resources/custom_venues_example.json
 
 # Stage 3: Export Portrait/Landscape Word (.docx) package
 python3 scripts/export_ch2_docx.py \
@@ -75,6 +91,21 @@ python3 scripts/export_ch2_docx.py \
   --output-docx path/to/Ch2_Expanded_Literature_Review_Draft.docx
 ```
 
+---
+
+## License & Upstream Attribution
+
+- **This wrapper & original scripts (`SKILL.md`, `EXTENDING.md`, `analysis/`, `references/`, `resources/`, `scripts/`):** `MIT License` ([LICENSE](./LICENSE)).
+- **Vendored `antigravity-scientific-literature` components:** `Apache License 2.0` ([LICENSE-APACHE-2.0](./upstream_skills/antigravity-scientific-literature/LICENSE-APACHE-2.0) and [SKILL_LICENSES.md](./upstream_skills/antigravity-scientific-literature/SKILL_LICENSES.md)).
+- **Vendored `K-Dense-AI` components:** `MIT License` ([LICENSE-MIT-KDENSE](./upstream_skills/k-dense-ai/LICENSE-MIT-KDENSE)).
+
+---
+
 ## Hướng dẫn nhanh (Tiếng Việt)
 
-Skill **`or-scm-literature-review` (`v1.1.0`)** được cài đặt tại `~/.gemini/config/skills/or-scm-literature-review/` và công khai trên GitHub tại: https://github.com/vkas0812-sys/or-scm-literature-review. Bản nâng cấp này tự động kiểm soát chuẩn tạp chí **Q1/Q2 ($\ge 80\%$)**, gắn cờ loại bỏ tạp chí yếu (*IJSR, IJRPR, IOSR*), hỗ trợ quy mô **35–50 nguồn (Thạc sĩ)** hoặc **50–80+ nguồn (Tiến sĩ / Bài báo Q1)**, và xuất thẳng file Word `.docx` có trang ngang (Landscape) cho **Bảng 2.A** và **Bảng 2.B** đối chiếu với **`This Thesis`**.
+Skill **`or-scm-literature-review` (`v1.2.0`)** được cài đặt tại `~/.gemini/config/skills/or-scm-literature-review/` và công khai trên GitHub tại: https://github.com/vkas0812-sys/or-scm-literature-review.
+
+Bản `v1.2.0` bổ sung:
+1. **`upstream_skills/`:** Lưu trữ nguyên bản 6 skill tìm kiếm/kiểm toán (`Apache-2.0`) và 2 skill viết học thuật từ `K-Dense-AI` (`MIT`) với tên `UPSTREAM_SKILL.md` để agent khác có thể hiểu nguồn gốc và chạy dự phòng độc lập.
+2. **`analysis/SKILL_BENCHMARK_AND_DESIGN_RATIONALE.md`:** Toàn bộ số liệu benchmark thực nghiệm giải thích vì sao phải phối hợp 4 bước khép kín thay vì dùng đơn lẻ từng skill.
+3. **`EXTENDING.md` & `--custom-venues-json`:** Hướng dẫn chi tiết cách agent mở rộng sang các tạp chí/lĩnh vực mới mà vẫn giữ nguyên cổng kiểm soát chất lượng DOI và tỷ lệ $\ge 80\%$ Q1/Q2.

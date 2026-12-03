@@ -134,21 +134,52 @@ def _valid_doi_or_url(val: Any) -> bool:
     return s.startswith("https://doi.org/") or s.startswith("http://doi.org/") or s.startswith("https://arxiv.org/") or s.startswith("10.")
 
 
-def _classify_venue(rec: dict[str, Any]) -> str:
+def _load_custom_venues(
+    custom_path: pathlib.Path | None,
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...], str | None]:
+    """Load optional regex patterns from a JSON file with Q1, Q2, and Low-Tier lists."""
+    if custom_path is None:
+        return Q1_JOURNAL_PATTERNS, Q2_JOURNAL_PATTERNS, LOW_TIER_PATTERNS, None
+
+    resolved = custom_path.expanduser().resolve()
+    data = json.loads(resolved.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("--custom-venues-json root must be a JSON object with keys 'Q1', 'Q2', 'Low-Tier'.")
+
+    def _str_list(key: str) -> tuple[str, ...]:
+        val = data.get(key, [])
+        if not isinstance(val, list) or not all(isinstance(x, str) and x.strip() for x in val):
+            raise ValueError(f"--custom-venues-json['{key}'] must be a list of non-empty pattern strings.")
+        return tuple(x.strip().lower() for x in val)
+
+    return (
+        Q1_JOURNAL_PATTERNS + _str_list("Q1"),
+        Q2_JOURNAL_PATTERNS + _str_list("Q2"),
+        LOW_TIER_PATTERNS + _str_list("Low-Tier"),
+        str(resolved),
+    )
+
+
+def _classify_venue(
+    rec: dict[str, Any],
+    q1_patterns: tuple[str, ...] = Q1_JOURNAL_PATTERNS,
+    q2_patterns: tuple[str, ...] = Q2_JOURNAL_PATTERNS,
+    low_tier_patterns: tuple[str, ...] = LOW_TIER_PATTERNS,
+) -> str:
     journal = str(rec.get("journal") or "").lower()
-    for pat in LOW_TIER_PATTERNS:
+    for pat in low_tier_patterns:
         if re.search(pat, journal):
             return "Low-Tier"
-    for pat in Q1_JOURNAL_PATTERNS:
+    for pat in q1_patterns:
         if re.search(pat, journal):
             return "Q1"
-    for pat in Q2_JOURNAL_PATTERNS:
+    for pat in q2_patterns:
         if re.search(pat, journal):
             return "Q2"
     explicit = str(rec.get("journal_tier") or "").strip().upper()
     if explicit in {"Q1", "Q2"}:
         return explicit
-    if "arxiv" in journal and not any(re.search(p, journal) for p in Q1_JOURNAL_PATTERNS + Q2_JOURNAL_PATTERNS):
+    if "arxiv" in journal and not any(re.search(p, journal) for p in q1_patterns + q2_patterns):
         return "Preprint"
     return "Unclassified"
 
@@ -199,11 +230,19 @@ def main() -> int:
         default=0.80,
         help="Minimum required ratio of Q1+Q2 studies among prior-work records when --strict-q1-q2 is enabled (default: 0.80).",
     )
+    parser.add_argument(
+        "--custom-venues-json",
+        default=None,
+        help="Optional JSON file with 'Q1', 'Q2', and/or 'Low-Tier' regex pattern lists to extend the venue registry.",
+    )
     args = parser.parse_args()
 
     in_path = pathlib.Path(args.input_json).expanduser().resolve()
     out_dir = pathlib.Path(args.output_dir).expanduser().resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
+    q1_patterns, q2_patterns, low_tier_patterns, custom_venues_loaded = _load_custom_venues(
+        pathlib.Path(args.custom_venues_json) if args.custom_venues_json else None
+    )
 
     payload = json.loads(in_path.read_text(encoding="utf-8"))
     records = _unwrap_records(payload)
@@ -233,7 +272,7 @@ def main() -> int:
             if not _valid_doi_or_url(doi_cand):
                 missing_doi.append(ck)
 
-            tier = _classify_venue(rec)
+            tier = _classify_venue(rec, q1_patterns, q2_patterns, low_tier_patterns)
             tier_counts[tier] += 1
             if tier == "Low-Tier":
                 flagged_low_tier.append({"citation_key": ck, "journal": str(rec.get("journal") or "")})
@@ -248,6 +287,7 @@ def main() -> int:
         "prior_work_records": n_prior,
         "this_thesis_rows": len(thesis_rows),
         "records_with_local_provenance": provenance_count,
+        "custom_venues_loaded": custom_venues_loaded,
         "journal_tier_breakdown": tier_counts,
         "q1_q2_share_pct": q1_q2_share_pct,
         "flagged_low_tier_records": flagged_low_tier,

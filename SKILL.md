@@ -10,12 +10,12 @@ description: >-
   CrossRef/OpenAlex. Use when writing or revising OR/SCM literature reviews or
   responding to thesis/journal reviewers.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   domain: operations-research-supply-chain
   license: MIT
 ---
 
-# OR/SCM Closed-Loop Literature Review & Positioning Skill (v1.1.0)
+# OR/SCM Closed-Loop Literature Review & Positioning Skill (v1.2.0)
 
 An end-to-end, audit-verified workflow tailored for **Operations Research (OR), Supply Chain Management (SCM), Inventory Optimization, and Demand Forecasting** theses and journal manuscripts. Combines OpenAlex + arXiv discovery, automated **Q1/Q2 journal-tier screening**, provenance-grounded extraction, **dual comparison tables anchored on "This Thesis"**, Portrait/Landscape `.docx` rendering, thematic synthesis, and deterministic citation verification.
 
@@ -67,6 +67,7 @@ Follow [Comparison Tables Specification](./references/comparison_tables_spec.md)
      --strict-doi \
      --strict-q1-q2 \
      --min-q1-q2-ratio 0.80
+   # Optional domain journal extension: add --custom-venues-json ./resources/custom_venues_example.json
    ```
    Inspect `table_a_detailed_positioning.md/.csv`, `table_b_algorithmic_comparison.md/.csv`, and `validation_summary.json` (`journal_tier_breakdown`, `q1_q2_share_pct`, `flagged_low_tier_records`).
 5. Load the verified JSON into `scientific-literature_dataset_viewer:open_run` and surface `[Curated Dataset Viewer](sidecar://scientific-literature/dataset_viewer/ui.html)`.
@@ -92,16 +93,29 @@ Follow [Thematic Writing & Peer-Review Revision Guide](./references/thematic_wri
 
 ---
 
+## Upstream Lineage, Empirical Rationale & Agent Extensibility
+
+1. **Why This Pipeline Exists:** Read [Empirical Skill Benchmark & Design Rationale](./analysis/SKILL_BENCHMARK_AND_DESIGN_RATIONALE.md) to review live test results across 8 upstream skills, failure modes (naive OpenAlex off-topic pollution, arXiv classical gaps, Elsevier HTTP 403 paywalls, biomedical PRISMA bloat), and the quantitative justification for every quality gate.
+2. **Vendored Original Skills (`upstream_skills/`):** Complete source copies of the 6 `antigravity-scientific-literature` skills (Apache-2.0) and 2 `K-Dense-AI` skills (MIT) live inside [./upstream_skills/](./upstream_skills/README.md) with `SKILL.md` renamed to `UPSTREAM_SKILL.md` to avoid skill-loader collisions. If a host environment lacks the `scientific-literature` plugin suite, invoke the vendored `upstream_skills/antigravity-scientific-literature/*/scripts/` directly via `uv run` or `python3`.
+3. **Extending This Skill:** Downstream agents encountering adjacent domains (Healthcare OR, Sustainable Energy, LaTeX `.tex`/`.bib` workflows, or full-text claim verification) should read [Agent Extensibility Protocol](./EXTENDING.md). Extend non-invasively first using `--custom-venues-json` (see [Custom Venues Example](./resources/custom_venues_example.json)) while keeping `--strict-doi` and `--strict-q1-q2` intact.
+
+---
+
 ## Bundled Files & Resources
 
+- **Analysis & Extensibility:**
+  - [Empirical Skill Benchmark & Design Rationale](./analysis/SKILL_BENCHMARK_AND_DESIGN_RATIONALE.md)
+  - [Agent Extensibility Protocol](./EXTENDING.md)
+  - [Vendored Upstream Skills & Provenance Manifest](./upstream_skills/README.md)
 - **References:**
   - [Stage 1 OpenAlex & arXiv Query Cookbook & Q1/Q2 Registry](./references/stage1_openalex_arxiv_queries.md)
   - [Comparison Tables & Q1/Q2 Quality Gate Specification](./references/comparison_tables_spec.md)
   - [Thematic Synthesis & 7-Step Peer-Review Revision Guide](./references/thematic_writing_and_peer_review.md)
-- **Templates (`resources/`):**
+- **Templates & Configs (`resources/`):**
   - [Table A Detailed Positioning Template](./resources/table_a_positioning_template.md)
   - [Table B Algorithmic Comparison Template](./resources/table_b_algorithmic_template.md)
   - [Response to Reviewer Comments Template](./resources/reviewer_response_template.md)
+  - [Custom Venues JSON Example](./resources/custom_venues_example.json)
 - **Scripts (`scripts/`):**
   - [Comparison Table Builder, DOI & Q1/Q2 Validator](./scripts/build_comparison_tables.py)
   - [Portrait/Landscape Chapter 2 Word (.docx) Exporter](./scripts/export_ch2_docx.py)
