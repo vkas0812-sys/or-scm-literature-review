@@ -1,0 +1,10 @@
+# Table 2.X: Detailed Literature Comparison and Positioning of This Thesis
+
+| Study (Author, Year) | Year | Outlet / Tier | Primary Stream | Network Topology | Pooling & Transshipment | Segmentation / Demand Regime | Forecast–Inventory Coupling | Lead Time & Context | Working Capital / MOQ / Case-Pack | Validation & Data |
+| :--- | :---: | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Clark & Scarf (1960) | 1960 | *Management Science* (Q1) | Multi-Echelon | Serial / Arborescent multi-echelon | No | Homogeneous single class | Exogenous stationary dist. | Positive deterministic $L$; general | None | Analytical DP |
+| Eppen (1979) | 1979 | *Management Science* (Q1) | Risk Pooling | Centralized vs. decentralized | Yes (Centralization pooling) | Homogeneous | Exogenous multivariate Normal | $L=0$; general | None | Analytical closed-form |
+| Paterson et al. (2011) | 2011 | *EJOR* (Q1) | Lateral Transshipment | Multi-location network | Yes (Proactive & reactive) | Varied taxonomy | Exogenous dist. | Short/medium $L$; retail & spare parts | None | Comprehensive review |
+| Wang & Minner (2025) | 2025 | *CAIE* (Q1) | Transshipment / VP | Multi-location (CDCs, RDCs, LTCs) | Yes (Fixed vs. Virtual Pooling) | Post-hoc ABC-XYZ | Historical i.i.d. SAA (no ML forecast) | $L=0$; digital commerce | None | Real ERP (>7,700 SKUs, rolling OOS) |
+| Jia et al. (2025) | 2025 | *Transportation Science* (Q1) | Decision-Focused / ScenPO | 1-warehouse, multi-retailer | No (Joint routing & inventory) | Correlated / lumpy retail | MQRNN quantile scenario predict-then-optimize | Daily retail routing | Vehicle capacity only | Synthetic + real partner data |
+| **This Thesis (2026)** | **2026** | **Master's Thesis (IU-VNU)** | **Integrated Seg.–Fcst–SAA–VP** | **CIW + 2 Hubs + 5 Channels** | **Yes (VP vs. FP vs. Dec.)** | **Pre-model SKU×Channel ABC-XYZ + Syntetos–Boylan** | **Rule-assigned Stat/ML + Correlated Residual-Joint SAA** | **Long import $L=3\text{–}4$ mo; Wine (TWV)** | **Working-capital cap + 6-bottle case + 600-bottle MOQ** | **4-yr real ERP (720,193 rows, 1,163 SKUs, OOS)** |
