@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build dual Markdown/CSV comparison tables (Detailed Positioning + Algorithmic) anchored on This Thesis."""
+"""Build dual Markdown/CSV comparison tables (Positioning + Algorithmic) with DOI & Q1/Q2 venue quality gates."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import argparse
 import csv
 import json
 import pathlib
+import re
 import sys
 from typing import Any
 
@@ -34,6 +35,64 @@ TABLE_B_COLUMNS: list[tuple[str, str]] = [
     ("scalability_complexity", "Scalability & Complexity"),
     ("key_tradeoff_vs_this_thesis", "Key Difference vs. This Thesis"),
 ]
+
+LOW_TIER_PATTERNS: tuple[str, ...] = (
+    r"\bijsr\b",
+    r"international journal of science and research",
+    r"\bijrpr\b",
+    r"international journal of research publication and reviews",
+    r"\biosr\b",
+    r"\bijar\b",
+    r"international journal of advanced research",
+    r"materials today[: ]+proceedings",
+)
+
+Q1_JOURNAL_PATTERNS: tuple[str, ...] = (
+    r"\bmanagement science\b",
+    r"\boperations research\b",
+    r"\bm&som\b",
+    r"manufacturing\s*&\s*service operations management",
+    r"production and operations management",
+    r"\bpom\b",
+    r"mathematics of operations research",
+    r"math\.?\s*oper\.?\s*res\.?",
+    r"transportation science",
+    r"european journal of operational research",
+    r"\bejor\b",
+    r"international journal of production economics",
+    r"\bijpe\b",
+    r"international journal of production research",
+    r"\bijpr\b",
+    r"international journal of forecasting",
+    r"\bijf\b",
+    r"computers\s*&\s*industrial engineering",
+    r"\bcaie\b",
+    r"\bomega\b",
+    r"transportation research part [be]",
+    r"computers\s*&\s*operations research",
+    r"decision support systems",
+    r"iise transactions",
+    r"iie transactions",
+    r"\bneurocomputing\b",
+    r"cornell hospitality quarterly",
+    r"siam journal on optimization",
+    r"mathematical programming",
+)
+
+Q2_JOURNAL_PATTERNS: tuple[str, ...] = (
+    r"naval research logistics",
+    r"\bnrl\b",
+    r"journal of the operational research society",
+    r"\bjors\b",
+    r"annals of operations research",
+    r"\bor spectrum\b",
+    r"flexible services and manufacturing",
+    r"international journal of logistics management",
+    r"supply chain management:\s*an international journal",
+    r"journal of business logistics",
+    r"journal of wine economics",
+    r"applied system innovation",
+)
 
 
 def _unwrap_records(payload: Any) -> list[dict[str, Any]]:
@@ -75,6 +134,25 @@ def _valid_doi_or_url(val: Any) -> bool:
     return s.startswith("https://doi.org/") or s.startswith("http://doi.org/") or s.startswith("https://arxiv.org/") or s.startswith("10.")
 
 
+def _classify_venue(rec: dict[str, Any]) -> str:
+    journal = str(rec.get("journal") or "").lower()
+    for pat in LOW_TIER_PATTERNS:
+        if re.search(pat, journal):
+            return "Low-Tier"
+    for pat in Q1_JOURNAL_PATTERNS:
+        if re.search(pat, journal):
+            return "Q1"
+    for pat in Q2_JOURNAL_PATTERNS:
+        if re.search(pat, journal):
+            return "Q2"
+    explicit = str(rec.get("journal_tier") or "").strip().upper()
+    if explicit in {"Q1", "Q2"}:
+        return explicit
+    if "arxiv" in journal and not any(re.search(p, journal) for p in Q1_JOURNAL_PATTERNS + Q2_JOURNAL_PATTERNS):
+        return "Preprint"
+    return "Unclassified"
+
+
 def _render_markdown(title: str, columns: list[tuple[str, str]], rows: list[dict[str, Any]]) -> str:
     headers = [label for _, label in columns]
     lines = [
@@ -101,7 +179,7 @@ def _write_csv(path: pathlib.Path, columns: list[tuple[str, str]], rows: list[di
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Validate curated OR/SCM records and generate dual Markdown/CSV comparison tables anchored on This Thesis."
+        description="Validate curated OR/SCM records, enforce DOI & Q1/Q2 venue quality gates, and render dual Markdown/CSV comparison tables."
     )
     parser.add_argument("--input-json", required=True, help="Path to curated literature JSON file.")
     parser.add_argument("--output-dir", required=True, help="Directory for rendered Markdown, CSV, and validation summary.")
@@ -109,6 +187,17 @@ def main() -> int:
         "--strict-doi",
         action="store_true",
         help="Fail with exit code 1 if any non-thesis row lacks a valid DOI/arXiv URL in 'doi_or_url' or 'provenance.paper_id'.",
+    )
+    parser.add_argument(
+        "--strict-q1-q2",
+        action="store_true",
+        help="Fail with exit code 1 if any low-tier venue is present or Q1/Q2 share falls below --min-q1-q2-ratio.",
+    )
+    parser.add_argument(
+        "--min-q1-q2-ratio",
+        type=float,
+        default=0.80,
+        help="Minimum required ratio of Q1+Q2 studies among prior-work records when --strict-q1-q2 is enabled (default: 0.80).",
     )
     args = parser.parse_args()
 
@@ -126,6 +215,9 @@ def main() -> int:
     missing_fields: list[dict[str, Any]] = []
     missing_doi: list[str] = []
     provenance_count = 0
+    tier_counts = {"Q1": 0, "Q2": 0, "Preprint": 0, "Low-Tier": 0, "Unclassified": 0}
+    flagged_low_tier: list[dict[str, str]] = []
+    unclassified_venues: list[dict[str, str]] = []
 
     required_keys = {k for k, _ in TABLE_A_COLUMNS} | {k for k, _ in TABLE_B_COLUMNS}
     for idx, rec in enumerate(ordered_rows, start=1):
@@ -141,11 +233,25 @@ def main() -> int:
             if not _valid_doi_or_url(doi_cand):
                 missing_doi.append(ck)
 
+            tier = _classify_venue(rec)
+            tier_counts[tier] += 1
+            if tier == "Low-Tier":
+                flagged_low_tier.append({"citation_key": ck, "journal": str(rec.get("journal") or "")})
+            elif tier == "Unclassified":
+                unclassified_venues.append({"citation_key": ck, "journal": str(rec.get("journal") or "")})
+
+    n_prior = len(prior_rows)
+    q1_q2_share_pct = round(((tier_counts["Q1"] + tier_counts["Q2"]) / n_prior * 100.0) if n_prior else 0.0, 2)
+
     summary = {
         "total_records": len(ordered_rows),
-        "prior_work_records": len(prior_rows),
+        "prior_work_records": n_prior,
         "this_thesis_rows": len(thesis_rows),
         "records_with_local_provenance": provenance_count,
+        "journal_tier_breakdown": tier_counts,
+        "q1_q2_share_pct": q1_q2_share_pct,
+        "flagged_low_tier_records": flagged_low_tier,
+        "unclassified_venues": unclassified_venues,
         "missing_doi_or_url": missing_doi,
         "missing_required_fields": missing_fields,
         "status": "OK",
@@ -158,6 +264,12 @@ def main() -> int:
         errors.append(f"{len(missing_fields)} record(s) have empty required table fields.")
     if args.strict_doi and missing_doi:
         errors.append(f"--strict-doi enabled: missing valid DOI/arXiv URL on {missing_doi}.")
+    if args.strict_q1_q2:
+        if flagged_low_tier:
+            errors.append(f"--strict-q1-q2 enabled: flagged low-tier venue(s) {flagged_low_tier}.")
+        min_pct = round(args.min_q1_q2_ratio * 100.0, 2)
+        if q1_q2_share_pct < min_pct:
+            errors.append(f"--strict-q1-q2 enabled: Q1+Q2 share {q1_q2_share_pct}% < required {min_pct}%.")
 
     if errors:
         summary["status"] = "FAILED"
@@ -185,7 +297,7 @@ def main() -> int:
     (out_dir / "validation_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(
-        f"Built Table A & Table B cleanly: {len(prior_rows)} prior studies + {len(thesis_rows)} 'This Thesis' row(s) -> {out_dir}"
+        f"Built Table A & Table B cleanly: {n_prior} prior studies ({q1_q2_share_pct}% Q1/Q2) + {len(thesis_rows)} 'This Thesis' row(s) -> {out_dir}"
     )
     return 0
 
